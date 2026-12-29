@@ -36,14 +36,16 @@ uint8_t right_channel = 0;
 
 // sensors
 const gpio_num_t sensorPins[SENSOR_COUNT] = {
-    GPIO_NUM_5,
-    GPIO_NUM_6,
-    GPIO_NUM_7,
-    GPIO_NUM_8,
-    GPIO_NUM_9,
-    GPIO_NUM_10,
-    GPIO_NUM_20,
-    GPIO_NUM_21,
+    GPIO_NUM_5, // left side of board
+    GPIO_NUM_6, // left side of board
+    GPIO_NUM_7, // left side of board
+
+    GPIO_NUM_2, // right side of board 
+    GPIO_NUM_1, // right side of board
+
+    GPIO_NUM_10, // left side of board
+    GPIO_NUM_20, // left side of board
+    GPIO_NUM_21, // left side of board
 };
 
 uint previous_sensor_values[SENSOR_COUNT] = {0, 0, 0, 0, 0, 0, 0, 0};
@@ -75,7 +77,7 @@ void update_wheel(Wheel wheel, double speed)
 
 void test_motors()
 {
-    uint16_t update_interval = 2 * 1000;
+    uint16_t update_interval = 1 * 1000;
     double update_step = 0.1; // 10% increments to speed
 
     for (double i = LEFT_MIN_SPEED; i <= LEFT_MAX_SPEED; i += update_step)
