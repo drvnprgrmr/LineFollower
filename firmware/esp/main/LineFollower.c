@@ -32,8 +32,10 @@ uint32_t led_interval = 500 * 1000;
 uint8_t left_channel = 0;
 uint8_t right_channel = 0;
 
+#define SENSOR_COUNT 8
+
 // sensors
-const gpio_num_t sensorPins[] = {
+const gpio_num_t sensorPins[SENSOR_COUNT] = {
     GPIO_NUM_5,
     GPIO_NUM_6,
     GPIO_NUM_7,
@@ -43,6 +45,9 @@ const gpio_num_t sensorPins[] = {
     GPIO_NUM_20,
     GPIO_NUM_21,
 };
+
+uint previous_sensor_values[SENSOR_COUNT] = {0, 0, 0, 0, 0, 0, 0, 0};
+uint sensor_values[SENSOR_COUNT] = {0, 0, 0, 0, 0, 0, 0, 0};
 
 // #define LEFT_SENSE_MASK BIT2
 // #define MID_SENSE_MASK BIT1
@@ -56,7 +61,7 @@ typedef enum Wheel
     RIGHT_WHEEL,
 } Wheel;
 
-void updateWheel(Wheel wheel, double speed)
+void update_wheel(Wheel wheel, double speed)
 {
     if (wheel == LEFT_WHEEL)
     {
@@ -68,29 +73,29 @@ void updateWheel(Wheel wheel, double speed)
     }
 }
 
-void testMotors()
+void test_motors()
 {
-    uint16_t update_interval = 1000;
-    double update_step = 0.1;
+    uint16_t update_interval = 2 * 1000;
+    double update_step = 0.1; // 10% increments to speed
 
     for (double i = LEFT_MIN_SPEED; i <= LEFT_MAX_SPEED; i += update_step)
     {
-        updateWheel(LEFT_WHEEL, i);
+        update_wheel(LEFT_WHEEL, i);
         vTaskDelay(update_interval / portTICK_PERIOD_MS);
     }
-    updateWheel(LEFT_WHEEL, 0.0);
+    update_wheel(LEFT_WHEEL, 0.0);
 
     vTaskDelay(3000 / portTICK_PERIOD_MS);
 
     for (double i = RIGHT_MIN_SPEED; i <= RIGHT_MAX_SPEED; i += update_step)
     {
-        updateWheel(RIGHT_WHEEL, i);
+        update_wheel(RIGHT_WHEEL, i);
         vTaskDelay(update_interval / portTICK_PERIOD_MS);
     }
-    updateWheel(RIGHT_WHEEL, 0.0);
+    update_wheel(RIGHT_WHEEL, 0.0);
 }
 
-void initMotors()
+void init_motors()
 {
     pwm_init(MOTOR_PWM_FREQUENCY);
 
@@ -100,6 +105,59 @@ void initMotors()
 
     gpio_set_direction(RIGHT_MOTOR_PIN, GPIO_MODE_OUTPUT);
     right_channel = pwm_enable(RIGHT_MOTOR_PIN);
+}
+
+void init_sensors()
+{
+    for (uint i = 0; i < SENSOR_COUNT; i++)
+    {
+        gpio_set_direction(sensorPins[i], GPIO_MODE_INPUT);
+    }
+}
+void update_sensor_values()
+{
+    for (uint i = 0; i < SENSOR_COUNT; i++)
+    {
+        uint level = gpio_get_level(sensorPins[i]);
+        previous_sensor_values[i] = sensor_values[i]; // save the current state
+        sensor_values[i] = level;
+    }
+}
+void print_sensor_values()
+{
+    ESP_LOGI(TAG, "%u %u %u %u %u %u %u %u\n",
+             sensor_values[0],
+             sensor_values[1],
+             sensor_values[2],
+             sensor_values[3],
+             sensor_values[4],
+             sensor_values[5],
+             sensor_values[6],
+             sensor_values[7]);
+}
+bool sensor_values_did_change()
+{
+    for (uint i = 0; i < SENSOR_COUNT; i++)
+    {
+        if (sensor_values[i] != previous_sensor_values[i])
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void test_sensors()
+{
+    while (true)
+    {
+        update_sensor_values();
+        if (sensor_values_did_change())
+        {
+            print_sensor_values();
+        }
+        vTaskDelay(50 / portTICK_PERIOD_MS); // check every 50 milliseconds
+    }
 }
 
 void start_mdns_service()
@@ -119,6 +177,7 @@ void start_mdns_service()
     mdns_instance_name_set(TAG);
 }
 
+#ifdef SENSE3
 void init3()
 {
     gpio_set_direction(LEFT_SENSOR_PIN, GPIO_MODE_INPUT);
@@ -138,41 +197,44 @@ void line3()
 
     if (left_sense && mid_sense && right_sense) // full stop
     {
-        updateWheel(LEFT_WHEEL, 0.0);
-        updateWheel(RIGHT_WHEEL, 0.0);
+        update_wheel(LEFT_WHEEL, 0.0);
+        update_wheel(RIGHT_WHEEL, 0.0);
     }
 
     else if (
         (!left_sense && mid_sense && right_sense) ||
         (!left_sense && !mid_sense && right_sense)) // right turn
     {
-        updateWheel(LEFT_WHEEL, LEFT_MAX_SPEED);
-        updateWheel(RIGHT_WHEEL, 0.0);
+        update_wheel(LEFT_WHEEL, LEFT_MAX_SPEED);
+        update_wheel(RIGHT_WHEEL, 0.0);
     }
 
     else if (
         (left_sense && mid_sense && !right_sense) ||
         (left_sense && !mid_sense && !right_sense)) // left turn
     {
-        updateWheel(LEFT_WHEEL, 0.0);
-        updateWheel(RIGHT_WHEEL, RIGHT_MAX_SPEED);
+        update_wheel(LEFT_WHEEL, 0.0);
+        update_wheel(RIGHT_WHEEL, RIGHT_MAX_SPEED);
     }
     else // full throttle
     {
-        updateWheel(LEFT_WHEEL, LEFT_MAX_SPEED);
-        updateWheel(RIGHT_WHEEL, RIGHT_MAX_SPEED);
+        update_wheel(LEFT_WHEEL, LEFT_MAX_SPEED);
+        update_wheel(RIGHT_WHEEL, RIGHT_MAX_SPEED);
     }
 
     // TODO: Add course correction for 000
 }
+#endif
 
 void app_main(void)
 {
     gpio_set_direction(GPIO_MODE_OUTPUT, LED_PIN);
     gpio_set_level(LED_PIN, 0);
 
-    initMotors();
-    testMotors();
+    init_motors();
+    test_motors();
+    init_sensors();
+    test_sensors();
     // init3();
 
     while (true)
@@ -203,9 +265,9 @@ void _app_main(void)
     gpio_set_direction(GPIO_MODE_OUTPUT, LED_PIN);
     gpio_set_level(LED_PIN, 0);
 
-    initMotors();
+    init_motors();
 
-    testMotors();
+    test_motors();
 
     while (true)
     {

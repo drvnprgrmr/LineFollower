@@ -83,5 +83,5 @@ void pwm_update_duty(ledc_channel_t channel, double duty_percentage)
     }
 
     ESP_ERROR_CHECK(ledc_set_duty_and_update(LEDC_MODE, channel, duty, 0));
-    ESP_LOGI(TAG, "updated duty on channel %i: %lu\n", channel, duty);
+    ESP_LOGI(TAG, "updated duty on channel %i: %lu (%.2f%%)\n", channel, duty, duty_percentage * 100);
 }
