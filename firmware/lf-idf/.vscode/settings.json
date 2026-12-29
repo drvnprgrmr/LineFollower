@@ -7,7 +7,7 @@
   "clangd.arguments": [
     "--background-index",
     "--query-driver=**",
-    "--compile-commands-dir=c:\\Users\\Adeba\\Documents\\Projects\\LineFollower\\firmware\\esp\\build"
+    "--compile-commands-dir=c:\\Users\\Adeba\\Documents\\Projects\\LineFollower\\firmware\\esp-idf\\build"
   ],
   "idf.flashType": "UART",
   "idf.port": "COM7"
